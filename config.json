@@ -1,0 +1,21 @@
+{
+  "host": "",
+  "advertise_host": "",
+  "port": 1234,
+  "directory": ".",
+  "tree_file": "dirtree.txt",
+  "hidden_names": [
+    "HTTP_SERVER.py",
+    "_config.yml",
+    "config.json",
+    "http_server"
+  ],
+  "protected_names": [
+    "HTTP_SERVER.py",
+    "_config.yml",
+    "config.json",
+    "http_server"
+  ],
+  "show_hidden": false,
+  "max_upload_bytes": 0
+}

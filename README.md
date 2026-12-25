@@ -1,222 +1,276 @@
 <div align=center>
   <a href="https://blog.csdn.net/qq_38232598">
-	  <img src="https://img.shields.io/badge/csdn-Antrn-brightgreen">
+    <img src="https://img.shields.io/badge/csdn-Antrn-brightgreen" alt="CSDN">
   </a>
-  <img src="https://img.shields.io/badge/language-python-blue" />
-  <img src="https://img.shields.io/github/languages/top/JevenM/HTTP_SERVER?color=yellow" alt="languages-top" />
-  <img src="https://img.shields.io/github/last-commit/JevenM/HTTP_SERVER?color=brigtgreen" alt="last-commit" />
+  <img src="https://img.shields.io/badge/language-python-blue" alt="Python">
+  <img src="https://img.shields.io/github/languages/top/JevenM/HTTP_SERVER?color=yellow" alt="languages-top">
+  <img src="https://img.shields.io/github/last-commit/JevenM/HTTP_SERVER?color=brightgreen" alt="last-commit">
   <a href="https://github.com/JevenM/HTTP_SERVER">
-	  <img src="https://img.shields.io/badge/Author-JevenM-orange" alt="Author" />
+    <img src="https://img.shields.io/badge/Author-JevenM-orange" alt="Author">
   </a>
-  <img src="https://img.shields.io/github/license/JevenM/HTTP_SERVER" alt="license" />
-<!--   <img src="https://badgen.net/github/stars/JevenM/HTTP_SERVER" alt="stars"/> -->
+  <img src="https://img.shields.io/github/license/JevenM/HTTP_SERVER" alt="license">
 </div>
-<div align=center>
-  <img src="https://img.shields.io/github/followers/jevenm.svg?style=social" />
-  <img src="https://img.shields.io/github/forks/jevenm/HTTP_SERVER.svg?style=social" />
-  <img src="https://img.shields.io/github/stars/jevenm/HTTP_SERVER.svg?style=social" />
-  <img src="https://img.shields.io/github/watchers/JevenM/HTTP_SERVER.svg?style=social" />
-</div>
-<!-- <div align=center> -->
-<!--   <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white">
-	<img src="https://img.shields.io/badge/HTML-239120?style=for-the-badge&logo=html5&logoColor=white">
-	<img src="https://img.shields.io/badge/CSS-239120?&style=for-the-badge&logo=css3&logoColor=white">
-	<img src="https://img.shields.io/badge/.NET-5C2D91?style=for-the-badge&logo=.net&logoColor=white">
-	<img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=JavaScript&logoColor=white"> -->
-<!-- </div> -->
-
-
 
 # HTTP_SERVER
 
-[主页](https://jevenm.github.io/HTTP_SERVER/)
+[项目主页](https://jevenm.github.io/HTTP_SERVER/) · 当前版本 `0.9.0`
 
-基于 python 实现 http 服务器，支持文件夹/文件上传和下载
+基于 Python 标准库实现的轻量 HTTP 文件共享服务器：浏览器打开即可浏览、下载、上传文件/文件夹，并可删除远程文件或目录，同时实时生成 `dirtree.txt` 目录树与文件清单。**无需安装任何第三方依赖**。
 
-## 简介
+## 目录结构
 
-本仓库主要实现远程文件的上传和下载功能，有需要的人可以参考。
-
-## 版本更新记录
-
-- 0.0.8.基于 BaseHTTPRequestHandler 实现目录列表功能，原来是只显示一级文件或目录，修改为 walk 遍历所有文件
-- 0.1.0.实现上传文件夹功能
-- 0.1.4.实现列表属性查看
-- 0.2.0.实现展示目录树和列表，并提供下载
-- 0.2.7.实现支持上传文件和文件夹功能
-- 0.2.8.美化界面
-- 0.2.9.写入文件字符乱码问题，增加目录列表排序
-- 0.3.0.最后规整发布
-- 0.3.5.支持上传中文文件
-- 0.3.9.支持删除远程文件
-- 0.4.0.解决各种中文字符编码问题
-- 0.5.4.解决无法删除内层文件的 bug
-- 0.5.6.解决上传文件夹内层文件内容丢失的 bug
-- 0.5.8.增加删除空目录的功能
-- 0.5.9.批量更新
-  - 优化代码和文档注释；
-  - 取消显示隐藏文件和目录，保持界面清爽整洁；
-  - 修复删除文件时跳转页面报错的 bug；
-  - 修复文件树文件内容累积的 bug。
-- 0.6.0.对较多内容进行更新
-  - 修复中文文件显示内容乱码的问题。
-  - 优化显示文件大小，支持动态转化单位。
-  - 修复写入目录树中文乱码的问题。
-  - 取消显示所有文件，增加分层显示文件夹的功能，避免显示文件过多显得杂乱。
-  - 修复删除目录报错的问题。
-  - 修复删除子目录中文件报错的问题。
-  - 修复上传中文目录文件跳转报错的问题。
-  - 取消自动删除空目录的功能。
-  - 增加删除目录按钮的红框警示。
-  - 增加显示文件类型的条目，便于看清当前类型。
-- 0.6.1.修复目录树文件内容不完整的问题；优化页面表格显示，增加警示效果。
-- 0.6.2.累积更新
-  - 修复文件夹大小计算为0的问题。
-  - 修复目录树文件大小计算为0的问题。
-  - 修复目录树累积的问题。
-  - 更新readme文档。
-  - 修复Linux平台文件夹删除转404的bug。
-
-
-## 功能
-
-### 已完成
-
-1. 本地上传文件夹（单个文件夹，文件夹内部支持多级嵌套）
-2. 本地上传文件（多个任意类型的文件）
-3. 展示文件目录（以当前目录为根目录，层层展开显示其中所有文件），属性（文件路径，大小和最后修改时间）
-4. 实时生成目录树和文件列表写入文件，支持下载导出
-5. 文件下载
-6. 文件删除和删除目录
-
-### 未完成
-
-暂无。
-
-> 如您有好的意见或建议，请前往本项目的仓库[Github issue](https://github.com/JevenM/HTTP_SERVER/issues)提出问题，感谢您对项目的贡献和宝贵意见及支持。
-
-## 代码
-
-该模块通过以相当简单的方式实现标准`GET`和`HEAD`请求，构建在`BaseHTTPServer`上，基于`BaseHTTPRequestHandler`实现，具体细节请看代码和注释。
-
-**version**：最新版本："0.6.0"
-
-**content**：本文的 CSDN 博客地址：[使用 python 实现提供远程上传下载文件的 http 服务器](https://blog.csdn.net/qq_38232598/article/details/121520894?spm=1001.2014.3001.5501)
-
-**author**：我的 CSDN 博客地址：[antrn](CSDN:%20https://blog.csdn.net/qq_38232598)
-
-### 函数功能
-
-| 类/函数                                             | 注释                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| class MyHTTPRequestHandler(BaseHTTPRequestHandler): | 带有 GET/HEAD/POST 命令的简单 HTTP 请求处理程序。提供来自当前目录及其任何子目录的文件,可以接收客户端上传的文件和文件夹。GET/HEAD/POST 请求完全相同，只是 HEAD 请求忽略了文件的实际内容。                                                                                                                                                                                            |
-| def buildTree(self, url):                           | 构建目录树，存入列表                                                                                                                                                                                                                                                                                                                                                                |
-| def getAllFilesList(self):                          | 获取文件列表                                                                                                                                                                                                                                                                                                                                                                        |
-| def writeList(self,url):                            | 写入文件                                                                                                                                                                                                                                                                                                                                                                            |
-| def do_GET(self):                                   | 处理 GET 请求                                                                                                                                                                                                                                                                                                                                                                       |
-| def do_HEAD(self):                                  | Serve a HEAD request.                                                                                                                                                                                                                                                                                                                                                               |
-| def do_POST(self):                                  | Serve a POST request.                                                                                                                                                                                                                                                                                                                                                               |
-| def deal_post_data(self):                           | 处理 post 数据                                                                                                                                                                                                                                                                                                                                                                      |
-| def send_head(self):                                | Common code for GET and HEAD commands.This sends the response code and MIME headers.Return value is either a file object (which has to be copied to the output file by the caller unless the command was HEAD,and must be closed by the caller under all circumstances), orNone, in which case the caller has nothing further to do.                                                |
-| def list_directory(self, path):                     | Helper to produce a directory listing (absent index.html).Return value is either a file object, or None (indicating an error). In either case, the headers are sent, making the interface the same as for send_head().                                                                                                                                                              |
-| def guess_type(self, path):                         | Guess the type of a file.Argument is a PATH (a filename).Return value is a string of the form type/subtype,usable for a MIME Content-type header. The default implementation looks the file's extension up in the table self.extensions_map, using application/octet-stream as a default; however it would be permissible (if slow) to look inside the data to make a better guess. |
-| def translate_path(path):                           | Translate a /-separated PATH to the local filename syntax.Components that mean special things to the local file system (e.g. drive or directory names) are ignored. (XXX They should probably be diagnosed.)                                                                                                                                                                        |
-| def str_to_chinese(self,var)                        | 将 16 进制字符串解析为中文字符                                                                                                                                                                                                                                                                                                                                                      |
-| def signal_handler(signal, frame):                  | 提示关闭，退出                                                                                                                                                                                                                                                                                                                                                                      |
-| def main():                                         | 主函数                                                                                                                                                                                                                                                                                                                                                                              |
-| if **name** == '**main**':                          | 程序入口                                                                                                                                                                                                                                                                                                                                                             
-
-该代码目前在`windows`和`Linux`平台均已测试通过，有兴趣的小伙伴可以运行体验一下操作。
-
-## 运行步骤：
-
-- 打开`Terminal/CMD`窗口，进入要共享的文件目录，注意使用`python3`运行代码（python2 也支持）：
-
-```shell
-python HTTP_SERVER.py [port]
+```text
+HTTP_SERVER.py          # 命令行入口，保留旧版公共符号
+config.json             # 服务配置（可编辑，命令行参数优先级更高）
+http_server/
+  __init__.py           # 包导出与兼容接口
+  version.py            # 版本号与作者
+  config.py             # 配置加载与校验
+  utils.py              # 路径安全、文件名解码、大小格式化
+  dirtree.py            # 目录树与文件清单生成/原子写入
+  multipart.py          # multipart/form-data 流式解析
+  web_ui.py             # 目录列表页与上传结果页渲染
+  handler.py            # MyHTTPRequestHandler 请求处理
+  server.py             # 参数解析、信号处理、启动逻辑
+tests/
+  test_http_server.py   # 标准库 unittest 回归测试
+_config.yml             # GitHub Pages 主题配置（Jekyll）
+Hello/、测试目录/        # 示例共享目录
 ```
 
-- `[port]` 端口为可选参数，不填写默认为 1234。
+## 环境要求与安装
 
-### 本地测试启动
+- Python **3.7 或以上**（仅使用标准库；Python 2 已停止支持）
+- 支持 Windows、Linux、macOS
 
-示例：修改服务端口为 8000。
+```shell
+git clone https://github.com/JevenM/HTTP_SERVER.git
+cd HTTP_SERVER
+```
+
+也可以直接下载仓库压缩包，无需 `pip install`。
+
+## 启动
+
+服务默认共享 `config.json` 中 `directory` 指定的目录（未找到配置文件时为**当前工作目录**），默认端口 `1234`，并监听所有网卡：
+
+```shell
+python HTTP_SERVER.py
+```
+
+指定端口（兼容旧版位置参数）：
 
 ```shell
 python HTTP_SERVER.py 8000
 ```
 
-- 注意，如果需要放在服务器运行，则使用远程连接工具登录到服务器控制台，需要使用`nohup`来支持关闭`shell`之后，让其保持后台运行，
-
-执行：
+指定共享目录（推荐用于局域网共享其他文件夹）：
 
 ```shell
- nohup python3 HTTP_SERVER.py >> HTTP_SERVER.log 2>&1 &
+python HTTP_SERVER.py --directory D:/share 8000
 ```
 
-- 这里我们将日志保存到`HTTP_SERVER.log`中，便于调试查看，优化程序。
+仅允许本机访问（不开放给局域网其他电脑）：
 
-`linux`服务器启动时，注意选择`python3`环境
+```shell
+python HTTP_SERVER.py --host 127.0.0.1 8000
+```
 
-## 效果图
+> 若未指定 `--directory`，且自动加载了项目根目录的 `config.json`，其中的 `"directory": "."` 会按配置文件所在目录解析，即共享仓库目录；要让其他电脑访问别的文件夹，请使用 `--directory <绝对路径>`，或在目标目录放置 `config.json` / 用 `--config <路径>` 指定。
 
-请按照上述命令启动，打开浏览器输入`IP:port`即可。
+查看版本与全部参数：
 
-### 主页面
+```shell
+python HTTP_SERVER.py --version
+python HTTP_SERVER.py --help
+```
 
-![在这里插入图片描述](https://img-blog.csdnimg.cn/8ca71a5821da432f922737636f8d4d1c.png)
+Linux/macOS 后台运行（日志写入 `HTTP_SERVER.log`）：
 
-这里注意，① 共享的目录就是主代码文件`HTTP_SERVER.py`所在的目录，代码中特意将其取消显示，避免误操作导致删库跑路；② 标红的删除按钮慎用。
+```shell
+nohup python3 HTTP_SERVER.py 8000 >> HTTP_SERVER.log 2>&1 &
+```
 
-### 子目录
+启动后终端会打印**共享目录**、**本机访问**与**局域网访问**地址：
 
-点击`测试目录`，进入二级目录，同样支持各种文件操作：
+```text
+共享目录: D:\share
+Serving HTTP on: 0.0.0.0, port: 1234 ...
+本机访问: http://127.0.0.1:1234/
+局域网访问（其他电脑请打开以下地址）:
+  http://10.130.167.187:1234/
+按 Ctrl+C 停止服务。
+```
 
-![在这里插入图片描述](https://img-blog.csdnimg.cn/a608541820674dce8e00af884c6bd175.png)
+终端输出中的 `共享目录` 即为实际对外暴露的根目录；其他电脑请使用「局域网访问」中的地址（详见下一节）。
 
-### dirtree 目录树+列表
+> 若端口被占用或端口超出 1~65535，程序会输出明确错误并以非零状态退出，不会抛出未捕获异常。
 
-在地址栏输入`127.0.0.1:8000/dirtree.txt`，或者直接点击列表中的`dirtree.txt`文件，跳转到显示文件内容的页面，如下图，这默认按照英文字母和数字的顺序排序（小写字母）。两种方式方便不同查看目录结构的需求。
+## 局域网共享：让其他电脑访问同一个文件夹
 
-![在这里插入图片描述](https://img-blog.csdnimg.cn/9f1fe903c4fa42b1982525c7aecd8397.png)
+默认配置即监听所有网卡（`host: ""`），不需要额外部署，只要在同一局域网内，其他电脑用浏览器就能访问服务器电脑上的同一个共享目录，并实时看到彼此的上传、下载与删除结果。
 
-## 上传
+### 1. 网络前提
 
-此模块包括上传（多个）文件和上传文件夹两种功能，针对不同的需求。
+- 服务器电脑与其他电脑处于**同一局域网 / 同一网段**（例如同为 `192.168.1.x` 或 `10.130.x.x`），能互相 ping 通。
+- 公司或酒店网络若开启了「AP 隔离 / 访客网络 / 客户端隔离」，设备之间无法互访，需关闭隔离或改用普通内网。
+- 服务器电脑保持开机、服务保持运行，且启动账户对共享目录有读写权限。
+- **不要**设置 `--host 127.0.0.1` 或在 `config.json` 中把 `host` 设为 `127.0.0.1`，否则只允许本机访问。
 
-### 上传文件夹
+### 2. 启动并公布地址
 
-点击`Directory Updating`下的`Choose Files`，在弹出窗口选择要上传的文件夹，点击`upload`，随后`chrome`浏览器会弹出页面，
+```shell
+# 共享 D:/share，端口 1234；默认监听所有网卡，允许局域网访问
+python HTTP_SERVER.py --directory D:/share 1234
+```
 
-![在这里插入图片描述](https://img-blog.csdnimg.cn/ec93063cf5fa436dad4027e12a6cb65d.png)
+启动横幅会自动探测并按优先级列出可用局域网 IP（默认路由出口 IP 优先，排除回环与 `169.254.x.x` 链路本地地址）。把其中与其他电脑同网段的地址发给对方即可，例如 `http://10.130.167.187:1234/`。
 
-再次点击`upload`，此处显示文件夹中的文件总数量
+如需固定配置，可编辑 `config.json`（`--config` 可指定其他路径）：
 
-![在这里插入图片描述](https://img-blog.csdnimg.cn/44efcae987fa434b9f9a0cb9f76dfa30.png?x-oss-process=image/watermark,type_ZHJvaWRzYW5zZmFsbGJhY2s,shadow_50,text_Q1NETiBAQW50cm4=,size_16,color_FFFFFF,t_70,g_se,x_16)
+```json
+{
+  "host": "",
+  "advertise_host": "",
+  "port": 1234,
+  "directory": "D:/share"
+}
+```
 
-随后点击`uploadDir`，即可上传，成功页面如下
+- `directory` 建议写绝对路径；相对路径按配置文件所在目录解析。
+- `advertise_host` 默认留空自动探测；当电脑同时有 VPN、VMware/Hyper-V 虚拟网卡，导致自动选错 IP 时，手动填入实际局域网 IP（如 `"10.130.167.187"`），它会同时写入启动提示与 `dirtree.txt` 首行。命令行可用 `--advertise-host 10.130.167.187` 临时覆盖。
 
-![在这里插入图片描述](https://img-blog.csdnimg.cn/bd16f9fb78164f9a957f5001efe497cf.jpg?x-oss-process=image/watermark,type_ZHJvaWRzYW5zZmFsbGJhY2s,shadow_50,text_Q1NETiBAQW50cm4=,size_20,color_FFFFFF,t_70,g_se,x_16#pic_center)
+### 3. 查询本机局域网 IP（备用）
 
-点击`back`返回主页面
+| 系统 | 命令 / 位置 | 说明 |
+| --- | --- | --- |
+| Windows | `ipconfig` | 查看「以太网适配器」或「无线局域网适配器 WLAN」的 `IPv4 地址`；忽略 `127.0.0.1`、`169.254.x.x` 以及 VMware / VirtualBox / vEthernet 虚拟网卡地址 |
+| Linux | `ip -4 addr` 或 `hostname -I` | 取连接路由器/交换机的那块网卡地址 |
+| macOS | `ipconfig getifaddr en0` 或「系统设置 → 网络」 | Wi-Fi 常为 `en0` / `en1` |
 
-### 上传（多个）文件
+### 4. 放行防火墙（通常只需首次）
 
-上传文件功能，如上所述，相同步骤。
+**Windows**：首次启动若弹出「Windows 安全中心」网络访问提示，勾选**专用网络**并点击**允许访问**。若已误点「拒绝」，以管理员身份打开 PowerShell 执行：
 
-## 下载
+```powershell
+New-NetFirewallRule -DisplayName "HTTP_SERVER 1234" -Direction Inbound -LocalPort 1234 -Protocol TCP -Action Allow
+```
 
-找到需要的文件，右键选择另存为或者点击（浏览器解析不了的文件格式）进行下载。
+或管理员 CMD：
 
-## 结尾
+```cmd
+netsh advfirewall firewall add rule name="HTTP_SERVER 1234" dir=in action=allow protocol=TCP localport=1234
+```
 
-好了，本次探索到此为止，有兴趣的小伙伴赶紧去玩一下吧！GitHub 仓库：[JevenM](https://github.com/JevenM/HTTP_SERVER)
+> Windows 当前网络若被识别为「公用网络」，建议切换为「专用网络」，或确认入站规则已覆盖公用网络配置文件。端口不是 `1234` 时替换命令中的端口号。
 
-如果您对此项目感兴趣，欢迎`star`![star](https://user-images.githubusercontent.com/23145731/209551369-cad5f522-2a5b-40a0-b7a0-8388f8912ea1.png) 或者`fork`![fork](https://user-images.githubusercontent.com/23145731/209551428-4644fce7-b007-4420-a8fb-031155b558e5.png)，感谢您的支持！
+**Linux（ufw）**：`sudo ufw allow 1234/tcp`
+**Linux（firewalld）**：`sudo firewall-cmd --permanent --add-port=1234/tcp && sudo firewall-cmd --reload`
+**macOS**：「系统设置 → 网络 → 防火墙」中允许 Python 入站连接；或先临时关闭防火墙验证连通性。
+
+### 5. 在其他电脑上访问与协同使用
+
+1. 浏览器打开 `http://<服务器局域网IP>:<端口>/`，例如 `http://10.130.167.187:1234/`；命令行测试连通性可用 `curl -I http://10.130.167.187:1234/`。
+2. 页面底部「当前访问」会显示实际连接的 `IP:端口`，方便核对是否连到了正确的服务。
+3. 所有电脑读写的是**同一个共享目录**：
+   - 浏览、排序、筛选、进入子目录；点「下载」保存文件，点「打包下载」获取目录 ZIP；
+   - 在任意子目录上传文件/文件夹，文件会写入服务器对应子目录；
+   - 删除立即生效且不可恢复，多人协作前建议先约定规则。
+4. 服务采用**多线程**处理请求，多人同时上传或下载不会互相阻塞；`dirtree.txt` 首行与页面「下载目录树」也会使用探测到的局域网地址（或 `advertise_host`）。
+
+### 6. 常见问题排查
+
+| 现象 | 可能原因 | 排查与处理 |
+| --- | --- | --- |
+| 其他电脑打不开页面 | 防火墙未放行 / 只监听了 `127.0.0.1` / 端口写错 | 按上节放行端口；确认启动横幅为 `Serving HTTP on: 0.0.0.0`；核对 `IP:端口` |
+| 能 ping 通 IP 但连不上端口 | 防火墙拦截、公司网络 AP 隔离 | Windows：`netstat -ano \| findstr :1234`；Linux：`ss -ltnp \| grep 1234`；仍不通则联系网管 |
+| 启动报「地址已被占用」 | 端口冲突 | 换一个端口，例如 `python HTTP_SERVER.py 8000` |
+| `dirtree.txt` 首行地址不对 | 多网卡 / VPN 导致自动选错 | 加 `--advertise-host <实际局域网IP>`，或写入 `config.json` 的 `advertise_host` |
+| 本机 IP 为 `169.254.x.x` | 未从 DHCP 拿到地址 | 重连 Wi-Fi / 检查网线，确认已接入局域网 |
+| 上传被拒绝 | 含 `..`、隐藏项或受保护名称；超过 `max_upload_bytes` | 按结果页提示修改文件名或配置上限 |
+| 页面能打开但写入失败 | 运行账户对共享目录无写权限 | 换用有读写权限的账户或共享目录启动 |
+| 目录 ZIP 下载等待较久 | 目录较大需要实时压缩 | 可先进入子目录分批打包；ZIP 自动跳过隐藏项与符号链接 |
+
+## 配置项
+
+优先顺序：**命令行参数 > 当前目录的 `config.json` > 项目根目录的 `config.json` > 内置默认值**。可用 `--config <路径>` 显式指定配置文件。
+
+| 配置项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `host` | `""` | 监听地址，`""` 表示监听所有网卡（局域网可访问）；仅本机访问可设为 `127.0.0.1` |
+| `advertise_host` | `""` | 对外公布的 IPv4/主机名，写入 `dirtree.txt` 首行与启动提示；留空时自动探测局域网 IP，多网卡不准时手动指定（命令行 `--advertise-host`） |
+| `port` | `1234` | 监听端口（1~65535），命令行位置参数可覆盖 |
+| `directory` | `"."` | 共享根目录，相对路径按配置文件所在目录解析；`--directory` 可覆盖 |
+| `tree_file` | `"dirtree.txt"` | 目录树文件名，必须是纯文件名且不以 `.` 开头 |
+| `hidden_names` | `["HTTP_SERVER.py", "_config.yml", "config.json", "http_server"]` | 页面与目录树中不展示的名称 |
+| `protected_names` | `["HTTP_SERVER.py", "_config.yml", "config.json", "http_server"]` | 禁止上传覆盖或删除的名称 |
+| `show_hidden` | `false` | 设为 `true` 时显示以 `.` 开头的隐藏文件和目录 |
+| `max_upload_bytes` | `0` | 单次上传请求体大小上限（字节），`0` 表示不限制 |
+
+`_config.yml` 仅用于 GitHub Pages 主题设置，与服务器运行配置无关。
+
+## 主要功能与日常操作
+
+### 浏览与下载
+
+- 访问根目录或任意子目录，页面采用**左右分栏**：左侧为上传区（长列表滚动时保持吸顶可见），右侧为文件列表，减少上下反复跳转；窗口宽度小于 980px 时自动回退为上下堆叠。
+- 文件列表展示 `path / type / size / modify time / operation` 五列信息，支持点击表头排序、按名称筛选、面包屑导航、返回上级与刷新；界面随系统自动适配浅色/深色主题。
+- **显式下载**：每行操作列提供「下载」按钮（`GET /download/<相对路径>`，强制浏览器以附件保存，含中文文件名），目录提供「打包下载」按钮，将整个目录压缩为 ZIP 下载；进入子目录后顶部另有「打包下载本目录」。
+- 点击文件名称仍保持原有行为（浏览器预览或下载）；ZIP 打包自动跳过隐藏项与符号链接。
+- 若目录内存在 `index.html` 或 `index.htm`，优先显示该文件而非目录列表。
+- 以 `.` 开头的文件/目录以及 `hidden_names` 中的名称不会展示。
+
+### 上传文件与文件夹
+
+1. 进入目标目录后，在「上传」区域选择模式：
+   - **上传文件**：可一次多选任意类型文件；
+   - **上传文件夹（含子目录）**：选择整个文件夹，自动保留内部相对目录结构。
+2. 支持直接拖拽文件或文件夹到虚线框；已选文件会列出清单与总大小，点击「开始上传」提交。
+3. 文件会保存到**当前所在目录**（页面显式标注「上传至 /xxx/」），结果页显示每个文件的成功/失败明细，点击 `back` 返回原目录。
+4. 同名文件不会被覆盖，会自动在文件名末尾追加 `_`（例如 `a.txt` → `a.txt_`）。
+
+> 上传接口保持旧版约定：`POST` 到当前目录 URL + `multipart/form-data`，文件字段名为 `file`，支持一次提交多个分段。
+
+### 删除
+
+- 点击列表中的「删除」按钮会弹出二次确认，确认后删除文件或目录并自动跳转回根目录。
+- 接口为 `GET /delete/<相对路径>`，成功返回 `302 Location: /`。
+- 只允许删除共享根目录内的目标；`protected_names`、隐藏项以及越界路径（如 `..`、盘符绝对路径）会被拒绝并返回 403/404。
+
+### 目录树与文件清单
+
+- 每次访问根目录 `/` 或完成上传后，服务会自动重写 `dirtree.txt`（原子替换，避免读到半截内容）。
+- 页面顶部「下载目录树」或访问 `/dirtree.txt` 可查看/下载，内容包含两部分：
+  1. 以 `|____` / `|    ` 缩进表示的目录树（含文件大小）；
+  2. `File Path / File Size / File Modify Time` 制表符分隔的文件清单。
+- 首行地址为探测到的局域网 IP（或 `advertise_host`）与实际监听端口，不再硬编码 `8000`。
+
+## 安全说明
+
+本服务**没有用户认证与传输加密**，请仅在可信局域网或受控环境中使用，不要直接暴露到公网。局域网内任何能访问该端口的设备都可以上传、下载和删除共享目录中的文件。
+
+- 默认监听所有网卡以便局域网访问；仅本机使用时建议 `--host 127.0.0.1`。
+- 如需跨网段使用，应由网络管理员配置受控的端口映射或 VPN，不要直接把端口暴露到公网。
+- 删除操作不可恢复；服务器自身代码与配置文件已加入 `protected_names`，避免误删。
+- 上传/下载路径均限制在共享根目录内，拒绝 `..`、盘符与绝对路径；`dirtree.txt` 已从版本控制中排除（见 `.gitignore`）。
+
+## 兼容性与行为变更
+
+- 保留 `python HTTP_SERVER.py [port]` 启动方式，以及 `MyHTTPRequestHandler`、`translate_path`、`bytes_conversion`、`isWondows`、`signal_handler`、`main` 等公共符号和旧版方法名。
+- 上传、删除、目录树文本与 HTTP 状态码沿用旧版约定；主要差异见 [CHANGELOG.md](CHANGELOG.md)。
+- 旧版 `0.6.0` 实际已使用 Python 3 专属语法，本次正式移除 Python 2 兼容分支。
+- `server_version` 响应头随版本更新为 `simple_http_server/0.9.0`。
+
+## 测试
+
+```shell
+python -m unittest discover -s tests -v
+```
+
+测试覆盖：公共符号兼容、路径安全、配置校验、GET/HEAD/301/404、中文与二进制文件上传、当前目录上传、嵌套目录上传、重名处理、文件与目录 ZIP 下载、异常与越界输入、删除与保护名单、前端关键元素、`dirtree.txt` 格式与不累积、局域网 IP 探测与 `advertise_host`、启动横幅、并发请求与局域网 Referer。
 
 ## 参考资料
 
-- 参考https://www.jianshu.com/p/2147b7e7cf38
-- 参考https://github.com/freelamb/simple_http_server
-- 参考https://blog.csdn.net/dirful/article/details/4374953
-- 参考https://blog.csdn.net/qq_35038500/article/details/87943004
+- <https://github.com/freelamb/simple_http_server>
+- <https://blog.csdn.net/qq_38232598/article/details/121520894>
+- <https://blog.csdn.net/qq_35038500/article/details/87943004>

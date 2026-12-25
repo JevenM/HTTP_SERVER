@@ -128,4 +128,9 @@ dmypy.json
 # Pyre type checker
 .pyre/
 .idea/
-dirtree.txt
+.vscode/
+
+# 运行时生成的目录树与日志
+/dirtree.txt
+*.log
+.DS_Store
