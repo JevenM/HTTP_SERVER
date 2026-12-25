@@ -1,5 +1,16 @@
 # 版本更新记录
 
+## 0.10.0（分段 Content-Length 兼容与命令行 API，对应 issue #6 / #5）
+
+- **兼容分段 Content-Length（issue #6）**：重写 `multipart.py`，使用标准库头部解析支持 multipart 分段携带任意额外头（如 okhttp 的 `Content-Length`、`Content-Type`）；分段声明 `Content-Length` 时按长度精确读取，可安全处理二进制内容中包含 boundary 行的情况；同时支持 `Transfer-Encoding: chunked` 请求体。
+- **命令行 / 自动化接口（issue #5）**：
+  - 新增 `PUT /<相对路径>`（`curl -T` 单文件直传，自动创建父目录，返回 201/200 JSON）；
+  - 新增 `DELETE /<相对路径>`（JSON 响应）与 `GET /api/list?path=<dir>`（JSON 目录清单）；
+  - 新增 `?format=json` / `Accept: application/json` 让 POST 上传返回结构化 JSON；
+  - 新增 `?overwrite=1` / `X-Overwrite: 1` 覆盖同名文件（默认仍追加 `_`，保持旧行为）；
+  - 标准输入输出管道上传（`curl -T -`）通过 chunked 解码直接可用。
+- 新增 7 项回归测试（共 37 项）；README 增加完整的 `curl` 上传/下载/列举/删除与 JSON 解析示例；`server_version` 更新为 `simple_http_server/0.10.0`。
+
 ## 0.9.0（局域网共享增强与操作文档完善）
 
 - **局域网 IP 探测**：重写 `local_ip()` / 新增 `lan_ips()`，综合默认路由出口 IP 与主机名解析结果并打分排序，过滤回环、链路本地与保留地址，优先选择真实局域网网卡（修复多网卡/虚拟网卡下 `dirtree.txt` 首行地址不可达的问题）。

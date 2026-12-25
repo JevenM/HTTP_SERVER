@@ -24,7 +24,7 @@
 
 # HTTP_SERVER
 
-[项目主页](https://jevenm.github.io/HTTP_SERVER/) · 当前版本 `0.9.0`
+[项目主页](https://jevenm.github.io/HTTP_SERVER/) · 当前版本 `0.10.0`
 
 基于 Python 标准库实现的轻量 HTTP 文件共享服务器：浏览器打开即可浏览、下载、上传文件/文件夹，并可删除远程文件或目录，同时实时生成 `dirtree.txt` 目录树与文件清单。**无需安装任何第三方依赖**。
 
@@ -240,7 +240,7 @@ netsh advfirewall firewall add rule name="HTTP_SERVER 1234" dir=in action=allow 
 3. 文件会保存到**当前所在目录**（页面显式标注「上传至 /xxx/」），结果页显示每个文件的成功/失败明细，点击 `back` 返回原目录。
 4. 同名文件不会被覆盖，会自动在文件名末尾追加 `_`（例如 `a.txt` → `a.txt_`）。
 
-> 上传接口保持旧版约定：`POST` 到当前目录 URL + `multipart/form-data`，文件字段名为 `file`，支持一次提交多个分段。
+> 上传接口保持旧版约定：`POST` 到当前目录 URL + `multipart/form-data`，文件字段名为 `file`，支持一次提交多个分段；兼容分段头中额外携带 `Content-Length` / `Content-Type`（如 okhttp 客户端）以及 `Transfer-Encoding: chunked`。
 
 ### 删除
 
@@ -256,6 +256,68 @@ netsh advfirewall firewall add rule name="HTTP_SERVER 1234" dir=in action=allow 
   2. `File Path / File Size / File Modify Time` 制表符分隔的文件清单。
 - 首行地址为探测到的局域网 IP（或 `advertise_host`）与实际监听端口，不再硬编码 `8000`。
 
+## 命令行 / 自动化脚本接口（Linux / macOS / Windows）
+
+无需额外安装客户端，直接用 `curl` 即可完成上传、下载、列举与删除。下例中 `BASE=http://192.168.1.10:1234` 替换成实际服务器地址。
+
+### 上传
+
+```shell
+# 1) multipart 上传（兼容浏览器同一接口，可一次传多个文件；目标目录需已存在）
+curl -f -F "file=@/path/to/report.txt" "$BASE/"
+curl -f -F "file=@a.txt" -F "file=@b.png" "$BASE/logs/"
+
+# 2) PUT 单文件直传（curl -T，最适合自动化脚本；父目录不存在会自动创建）
+curl -f -T ./report.txt "$BASE/logs/report.txt"
+
+# 3) 标准输入 / 管道上传（chunked，无需 Content-Length）
+cat ./report.txt | curl -f -T - "$BASE/logs/report.txt"
+gzip -c big.log | curl -f -T - "$BASE/logs/big.log.gz"
+
+# 4) 覆盖同名文件（默认不覆盖，自动追加 "_"；加 ?overwrite=1 或 -H "X-Overwrite: 1" 才会替换）
+curl -f -T ./report.txt "$BASE/logs/report.txt?overwrite=1"
+curl -f -F "file=@a.txt" "$BASE/logs/?overwrite=1"
+```
+
+### 下载
+
+```shell
+# 原样下载文件（保持原文件名）
+curl -f -O "$BASE/logs/report.txt"
+# 指定本地文件名 / 强制以附件形式下载
+curl -f -o ./report.txt "$BASE/download/logs/report.txt"
+# 整个目录打包为 ZIP
+curl -f -o logs.zip "$BASE/download/logs"
+# 下载目录树与文件清单
+curl -f -o dirtree.txt "$BASE/dirtree.txt"
+```
+
+### 列举与删除
+
+```shell
+# JSON 目录清单（含文件名、大小、修改时间、下载链接）
+curl -fsS "$BASE/api/list"
+curl -fsS "$BASE/api/list?path=logs"
+
+# 删除文件 / 目录（REST DELETE 或旧版 GET /delete/）
+curl -fsS -X DELETE "$BASE/logs/report.txt"
+curl -fsS "$BASE/delete/logs/report.txt?format=json"
+```
+
+### 脚本友好 JSON 响应
+
+上传请求加上 `Accept: application/json` 或 `?format=json` 时，返回 JSON 而非 HTML 页面，便于脚本解析：
+
+```shell
+curl -fsS -H "Accept: application/json" -F "file=@a.txt" "$BASE/logs/"
+# {"success": true, "status": 200, "messages": [...], "files": [{"filename": "a.txt", "saved_as": "logs/a.txt", "size": 11}]}
+
+curl -fsS -T ./report.txt "$BASE/logs/report.txt?overwrite=1"
+# {"success": true, "path": "logs/report.txt", "saved_as": "logs/report.txt", "size": 11, "overwritten": true}
+```
+
+> 建议脚本使用 `curl -f`（失败时返回非零退出码），并解析 JSON 中的 `success` / `saved_as` 字段；`PUT` 新建成功返回 `201`，覆盖返回 `200`。multipart 上传要求目标目录已存在（与浏览器一致），`PUT` 会自动创建父目录。路径校验、隐藏项与 `protected_names` 保护规则对命令行接口同样生效。
+
 ## 安全说明
 
 本服务**没有用户认证与传输加密**，请仅在可信局域网或受控环境中使用，不要直接暴露到公网。局域网内任何能访问该端口的设备都可以上传、下载和删除共享目录中的文件。
@@ -270,7 +332,7 @@ netsh advfirewall firewall add rule name="HTTP_SERVER 1234" dir=in action=allow 
 - 保留 `python HTTP_SERVER.py [port]` 启动方式，以及 `MyHTTPRequestHandler`、`translate_path`、`bytes_conversion`、`isWondows`、`signal_handler`、`main` 等公共符号和旧版方法名。
 - 上传、删除、目录树文本与 HTTP 状态码沿用旧版约定；主要差异见 [CHANGELOG.md](CHANGELOG.md)。
 - 旧版 `0.6.0` 实际已使用 Python 3 专属语法，本次正式移除 Python 2 兼容分支。
-- `server_version` 响应头随版本更新为 `simple_http_server/0.9.0`。
+- `server_version` 响应头随版本更新为 `simple_http_server/0.10.0`。
 
 ## 测试
 
@@ -278,7 +340,7 @@ netsh advfirewall firewall add rule name="HTTP_SERVER 1234" dir=in action=allow 
 python -m unittest discover -s tests -v
 ```
 
-测试覆盖：公共符号兼容、路径安全、配置校验、GET/HEAD/301/404、中文与二进制文件上传、当前目录上传、嵌套目录上传、重名处理、文件与目录 ZIP 下载、异常与越界输入、删除与保护名单、前端关键元素、`dirtree.txt` 格式与不累积、局域网 IP 探测与 `advertise_host`、启动横幅、并发请求与局域网 Referer。
+测试覆盖：公共符号兼容、路径安全、配置校验、GET/HEAD/301/404、中文与二进制文件上传、当前目录上传、嵌套目录上传、分段 Content-Length（okhttp 形态）、chunked 上传、重名与覆盖处理、文件与目录 ZIP 下载、PUT/DELETE/JSON 与 `/api/list` 命令行接口、异常与越界输入、删除与保护名单、前端关键元素与左右布局、`dirtree.txt` 格式与不累积、局域网 IP 探测与 `advertise_host`、启动横幅、并发请求与局域网 Referer。
 
 ## 参考资料
 

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """HTTP 请求处理：GET/HEAD/POST、目录列表、上传、删除。"""
 
+import json
 import mimetypes
 import os
 import posixpath
@@ -9,11 +10,11 @@ import tempfile
 import zipfile
 from http.server import BaseHTTPRequestHandler
 from io import BytesIO
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from .config import ServerConfig
 from .dirtree import build_tree, calculate_dir_size, get_all_files_list, write_dirtree
-from .multipart import MultipartError, parse_multipart
+from .multipart import MultipartError, parse_multipart, read_request_body
 from .utils import (
     bytes_conversion,
     decode_escaped_hex,
@@ -51,6 +52,7 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
         self.mylist = []
         self.myspace = ""
         self._last_upload_status = 200
+        self._uploaded_files = []
         super().__init__(request, client_address, server)
 
     @property
@@ -83,6 +85,28 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
     def current_dir(self):
         """当前请求 URL 对应的本地目录（上传目标目录）。"""
         return translate_path(self.path, self.root)
+
+    def _query_params(self):
+        return parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+
+    def _wants_json(self):
+        """脚本可通过 Accept: application/json 或 ?format=json 请求 JSON 响应。"""
+        accept = self.headers.get("Accept", "").lower()
+        fmt = self._query_params().get("format", [""])[0].lower()
+        return "application/json" in accept or fmt == "json"
+
+    def _overwrite_enabled(self):
+        flag = (self._query_params().get("overwrite", [""])[0] or
+                self.headers.get("X-Overwrite", "")).strip().lower()
+        return flag in ("1", "true", "yes", "on")
+
+    def _send_json(self, status, payload):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-type", "application/json;charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _refresh_dirtree(self):
         try:
@@ -151,6 +175,9 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
         if path.startswith("/download/"):
             self._handle_download(path[len("/download/"):])
             return
+        if path == "/api/list":
+            self._handle_api_list()
+            return
 
         if path == "/":
             # 先刷新目录树再返回页面，避免客户端立即点击「下载目录树」时文件尚未生成
@@ -172,6 +199,14 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
         """Serve a POST request."""
         self._last_upload_status = 200
         success, messages = self.deal_post_data()
+        if self._wants_json():
+            self._send_json(self._last_upload_status, {
+                "success": success,
+                "status": self._last_upload_status,
+                "messages": messages,
+                "files": self._uploaded_files,
+            })
+            return
         fallback = self.path.split("?", 1)[0]
         body = render_upload_result(success, messages, self.headers.get("Referer") or fallback)
         self.send_response(self._last_upload_status)
@@ -180,19 +215,130 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _handle_delete(self, raw_target):
-        """处理 GET /delete/<relative-path>。"""
-        rel = safe_relative_path(raw_target, allow_absolute=True)
-        if rel is None:
-            self.send_error(403, "Invalid delete path")
+    def do_PUT(self):
+        """Serve a PUT request：单文件直传（如 curl -T），返回 JSON。"""
+        raw_path = unquote(self.path.split("?", 1)[0].split("#", 1)[0])
+        rel = safe_relative_path(raw_path, allow_absolute=True)
+        if not rel:
+            self._send_json(403, {"success": False, "error": "非法上传路径"})
             return
         if self.config.is_protected(rel) or has_hidden_component(rel):
-            self.send_error(403, "Protected file or directory")
+            self._send_json(403, {"success": False, "error": "禁止上传受保护或隐藏路径"})
+            return
+        target = os.path.join(self.root, *rel.split("/"))
+        if relative_to_root(target, self.root) != rel or os.path.islink(target):
+            self._send_json(403, {"success": False, "error": "禁止上传越界路径"})
+            return
+        dirname = os.path.dirname(target)
+        parent = os.path.abspath(self.root)
+        for part in rel.split("/")[:-1]:
+            parent = os.path.join(parent, part)
+            if os.path.islink(parent):
+                self._send_json(403, {"success": False, "error": "禁止经过符号链接目录"})
+                return
+        try:
+            os.makedirs(dirname, exist_ok=True)
+        except OSError as exc:
+            self._send_json(403, {"success": False, "error": "无法创建目标目录：%s" % exc})
+            return
+        try:
+            stream, size = read_request_body(self.rfile, self.headers, self.config.max_upload_bytes)
+            with stream:
+                saved_path, overwritten = self._write_stream_to_target(stream, target, rel)
+        except (MultipartError, OSError) as exc:
+            status = 400 if isinstance(exc, MultipartError) else (
+                403 if isinstance(exc, PermissionError) else 500
+            )
+            self._send_json(status, {"success": False, "error": str(exc)})
+            return
+        self._refresh_dirtree()
+        saved_rel = relative_to_root(saved_path, self.root)
+        self._send_json(200 if overwritten else 201, {
+            "success": True,
+            "path": rel,
+            "saved_as": saved_rel,
+            "size": size,
+            "overwritten": overwritten,
+        })
+
+    def do_DELETE(self):
+        """Serve a DELETE request：REST 风格删除，返回 JSON。"""
+        raw_path = unquote(self.path.split("?", 1)[0].split("#", 1)[0])
+        self._handle_delete(raw_path, respond_json=True)
+
+    def _handle_api_list(self):
+        """GET /api/list?path=<dir>：返回当前目录的 JSON 清单。"""
+        rel = self._query_params().get("path", [""])[0]
+        raw_rel = safe_relative_path(unquote(rel), allow_absolute=True) if rel else ""
+        if rel and raw_rel is None:
+            self._send_json(403, {"success": False, "error": "非法目录路径"})
+            return
+        target = translate_path("/" + (raw_rel or ""), self.root)
+        if target != os.path.abspath(self.root) and relative_to_root(target, self.root) is None:
+            self._send_json(403, {"success": False, "error": "目录超出共享根目录"})
+            return
+        if not os.path.isdir(target) or os.path.islink(target):
+            self._send_json(404, {"success": False, "error": "目录不存在"})
+            return
+        try:
+            names = sorted(os.listdir(target), key=lambda name: name.lower())
+        except OSError as exc:
+            self._send_json(403, {"success": False, "error": str(exc)})
+            return
+        config = self.config
+        entries = []
+        for name in names:
+            if config.is_hidden(name):
+                continue
+            full = os.path.join(target, name)
+            entry_rel = relative_to_root(full, self.root)
+            if entry_rel is None:
+                continue
+            is_link = os.path.islink(full)
+            is_dir = os.path.isdir(full) and not is_link
+            try:
+                st = os.stat(full)
+            except OSError:
+                continue
+            size = (calculate_dir_size(full, config.show_hidden)
+                    if is_dir else st.st_size)
+            entries.append({
+                "name": name,
+                "path": entry_rel,
+                "type": "dir" if is_dir else ("link" if is_link else "file"),
+                "size": size,
+                "size_text": bytes_conversion(full, size),
+                "mtime": format_mtime(st.st_mtime),
+                "url": "/" + quote(entry_rel, safe="/") + ("/" if is_dir else ""),
+                "download_url": "/download/" + quote(entry_rel, safe="/"),
+            })
+        self._send_json(200, {
+            "success": True,
+            "path": "/" + (raw_rel + "/" if raw_rel else ""),
+            "entries": entries,
+        })
+
+    def _handle_delete(self, raw_target, respond_json=False):
+        """处理 GET /delete/<relative-path> 与 DELETE /<relative-path>。"""
+        respond_json = respond_json or self._wants_json()
+
+        def fail(status, message):
+            if respond_json:
+                self._send_json(status, {"success": False, "error": message})
+            else:
+                self.send_error(status, message)
+
+        rel = safe_relative_path(raw_target, allow_absolute=True)
+        if rel is None:
+            fail(403, "Invalid delete path")
+            return
+        if self.config.is_protected(rel) or has_hidden_component(rel):
+            fail(403, "Protected file or directory")
             return
 
         target = translate_path("/" + rel, self.root)
         if not (os.path.exists(target) or os.path.islink(target)):
-            self.send_error(404, "File not found")
+            fail(404, "File not found")
             return
         try:
             if os.path.islink(target) or os.path.isfile(target):
@@ -200,16 +346,19 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
             elif os.path.isdir(target):
                 shutil.rmtree(target)
             else:
-                self.send_error(400, "Unsupported file type")
+                fail(400, "Unsupported file type")
                 return
         except OSError as exc:
-            self.send_error(403, "Cannot delete: %s" % exc)
+            fail(403, "Cannot delete: %s" % exc)
             return
 
         self._refresh_dirtree()
-        self.send_response(302)
-        self.send_header("Location", "/")
-        self.end_headers()
+        if respond_json:
+            self._send_json(200, {"success": True, "deleted": rel})
+        else:
+            self.send_response(302)
+            self.send_header("Location", "/")
+            self.end_headers()
 
     @staticmethod
     def _content_disposition(filename):
@@ -307,6 +456,7 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
         """解析并保存上传文件到当前目录，返回 ``(success, messages)``。"""
         messages = []
         all_ok = True
+        self._uploaded_files = []
         config = self.config
         upload_dir = self.current_dir
         try:
@@ -317,20 +467,30 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
             self._last_upload_status = 404
             return False, ["目标目录不存在或超出共享根目录：%s" % unquote(self.path)]
         try:
-            with parse_multipart(
-                self.rfile,
-                self.headers.get("Content-Type"),
-                self.headers.get("Content-Length"),
-                max_bytes=config.max_upload_bytes,
-            ) as parts:
-                if not parts:
-                    return False, ["未接收到上传文件"]
-                for part in parts:
-                    ok, message = self._save_upload_part(part, upload_dir)
-                    messages.append(message)
-                    if not ok:
-                        all_ok = False
-                        print("upload failed:", message, "by:", self.client_address)
+            body_stream, body_size = read_request_body(
+                self.rfile, self.headers, config.max_upload_bytes
+            )
+            with body_stream:
+                with parse_multipart(
+                    body_stream,
+                    self.headers.get("Content-Type"),
+                    body_size,
+                    max_bytes=config.max_upload_bytes,
+                ) as parts:
+                    if not parts:
+                        return False, ["未接收到上传文件"]
+                    for part in parts:
+                        ok, message, saved = self._save_upload_part(part, upload_dir)
+                        messages.append(message)
+                        if ok:
+                            self._uploaded_files.append({
+                                "filename": part.filename,
+                                "saved_as": saved,
+                                "size": os.path.getsize(os.path.join(self.root, *saved.split("/"))),
+                            })
+                        else:
+                            all_ok = False
+                            print("upload failed:", message, "by:", self.client_address)
         except MultipartError as exc:
             self._last_upload_status = 400
             return False, ["上传请求格式错误：%s" % exc]
@@ -338,28 +498,36 @@ class MyHTTPRequestHandler(BaseHTTPRequestHandler):
         self._refresh_dirtree()
         return all_ok, messages
 
+    def _write_stream_to_target(self, stream, target, rel):
+        """把读取流写入目标路径（默认不覆盖，遵循 overwrite 选项），返回 (最终路径, 是否覆盖)。"""
+        overwrite = self._overwrite_enabled()
+        while os.path.islink(target) or (os.path.exists(target) and not overwrite):
+            target += "_"
+        overwritten = os.path.exists(target)
+        dirname = os.path.dirname(target)
+        os.makedirs(dirname, exist_ok=True)
+        with open(target, "wb") as out:
+            shutil.copyfileobj(stream, out)
+        return target, overwritten
+
     def _save_upload_part(self, part, upload_dir):
-        """校验并保存单个上传文件到指定目录。"""
+        """校验并保存单个上传文件到指定目录，返回 (成功, 消息, 相对路径)。"""
         rel = safe_relative_path(part.filename)
         if rel is None:
-            return False, "非法文件名：%r" % (part.filename,)
+            return False, "非法文件名：%r" % (part.filename,), None
         if self.config.is_protected(rel) or has_hidden_component(rel):
-            return False, "禁止上传受保护或隐藏路径：%s" % rel
+            return False, "禁止上传受保护或隐藏路径：%s" % rel, None
 
         target = os.path.join(upload_dir, *rel.split("/"))
         root_rel = relative_to_root(target, self.root)
         if root_rel is None or self.config.is_protected(root_rel) or has_hidden_component(root_rel):
-            return False, "禁止上传越界或受保护路径：%s" % rel
-        while os.path.exists(target) or os.path.islink(target):
-            target += "_"
-        dirname = os.path.dirname(target)
+            return False, "禁止上传越界或受保护路径：%s" % rel, None
         try:
-            os.makedirs(dirname, exist_ok=True)
-            with open(target, "wb") as out:
-                shutil.copyfileobj(part.data, out)
+            target, _ = self._write_stream_to_target(part.data, target, rel)
         except OSError as exc:
-            return False, "无法写入文件 '%s'：%s" % (rel, exc)
-        return True, "File '%s' upload success!" % target
+            return False, "无法写入文件 '%s'：%s" % (rel, exc), None
+        saved = relative_to_root(target, self.root)
+        return True, "File '%s' upload success!" % target, saved
 
     def send_head(self):
         """Common code for GET and HEAD commands."""

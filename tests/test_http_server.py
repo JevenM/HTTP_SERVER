@@ -37,6 +37,16 @@ from http_server.utils import (  # noqa: E402
 BOUNDARY = "----HttpServerTestBoundary12345"
 
 
+def chunked_encode(data):
+    """将数据编码为 HTTP chunked 传输格式。"""
+    out = []
+    for offset in range(0, len(data), 1024):
+        piece = data[offset:offset + 1024]
+        out.append(("%x\r\n" % len(piece)).encode() + piece + b"\r\n")
+    out.append(b"0\r\n\r\n")
+    return b"".join(out)
+
+
 def make_multipart(files, extra_fields=()):
     """构造 multipart/form-data 请求体。"""
     chunks = []
@@ -396,6 +406,46 @@ class TestServerBehavior(ServerFixture):
         self.assertIn("grid-template-columns:340px minmax(0,1fr)", text)
         self.assertIn("@media (max-width:980px)", text)
 
+    def test_upload_with_part_content_length_and_extra_headers(self):
+        """兼容 okhttp 等在 multipart 分段头中携带 Content-Length 的请求（issue #6）。"""
+        boundary = "24c46758-60e4-4bdf-bc5b-bc010440ddda"
+        # 二进制内容刻意包含完整的 boundary 行，验证按分段 Content-Length 精确读取
+        binary = (b"\x89PNG\r\n\x1a\n" + b"ABC" * 40 +
+                  b"\r\n--" + boundary.encode() + b"\r\n" + b"\x00\xff" * 30)
+        chunks = [
+            ("--%s\r\n" % boundary).encode(),
+            b'Content-Disposition: form-data; name="token"\r\n',
+            b"Content-Length: 3\r\n\r\n",
+            b"abc\r\n",
+            ("--%s\r\n" % boundary).encode(),
+            b'Content-Disposition: form-data; name="file"; filename="WX20230810-135650@2x.png"\r\n',
+            b"Content-Type: image/png\r\n",
+            ("Content-Length: %d\r\n\r\n" % len(binary)).encode(),
+            binary + b"\r\n",
+            ("--%s--\r\n" % boundary).encode(),
+        ]
+        payload = b"".join(chunks)
+        status, _, page = self.request("POST", "/", body=payload, headers={
+            "Content-Type": "multipart/form-data; boundary=" + boundary,
+            "Content-Length": str(len(payload)),
+            "User-Agent": "okhttp/4.10.0",
+        })
+        self.assertEqual(status, 200)
+        self.assertIn("<strong>Success:</strong>", page.decode("utf-8"))
+        self.assertEqual((self.root / "WX20230810-135650@2x.png").read_bytes(), binary)
+
+    def test_upload_chunked_multipart(self):
+        """支持 Transfer-Encoding: chunked（Linux 管道上传场景）。"""
+        payload = make_multipart([("chunked.txt", b"chunked content\n")])
+        body = chunked_encode(payload)
+        status, _, page = self.request("POST", "/", body=body, headers={
+            "Content-Type": "multipart/form-data; boundary=" + BOUNDARY,
+            "Transfer-Encoding": "chunked",
+        })
+        self.assertEqual(status, 200)
+        self.assertIn("<strong>Success:</strong>", page.decode("utf-8"))
+        self.assertEqual((self.root / "chunked.txt").read_bytes(), b"chunked content\n")
+
     def test_dirtree_helpers(self):
         tree = build_tree(str(self.root))
         files = get_all_files_list(str(self.root))
@@ -546,6 +596,120 @@ class TestLanSharing(ServerFixture):
         self.assertEqual(status, 200)
         self.assertIn('href="%s"' % referer, page.decode("utf-8"))
         self.assertEqual((self.root / "Hello" / "from_lan.txt").read_bytes(), b"ok")
+
+
+class TestCommandLineApi(ServerFixture):
+    """Linux 命令行 / 自动化脚本接口验证（issue #5）。"""
+
+    def test_put_upload_and_overwrite(self):
+        status, headers, body = self.request("PUT", "/logs/report.txt", body=b"v1")
+        self.assertEqual(status, 201)
+        self.assertIn("application/json", headers["content-type"])
+        data = json.loads(body.decode("utf-8"))
+        self.assertTrue(data["success"])
+        self.assertEqual(data["saved_as"], "logs/report.txt")
+        self.assertEqual((self.root / "logs" / "report.txt").read_bytes(), b"v1")
+
+        status, _, body = self.request("PUT", "/logs/report.txt", body=b"v2")
+        self.assertEqual(status, 201)
+        self.assertEqual(json.loads(body.decode("utf-8"))["saved_as"], "logs/report.txt_")
+        self.assertEqual((self.root / "logs" / "report.txt_").read_bytes(), b"v2")
+
+        status, _, body = self.request("PUT", "/logs/report.txt?overwrite=1", body=b"v3")
+        self.assertEqual(status, 200)
+        data = json.loads(body.decode("utf-8"))
+        self.assertTrue(data["overwritten"])
+        self.assertEqual((self.root / "logs" / "report.txt").read_bytes(), b"v3")
+
+        self.assertEqual(self.request("PUT", "/HTTP_SERVER.py", body=b"bad")[0], 403)
+        status, _, _ = self.request("PUT", "/missing_dir/a.txt", body=b"created")
+        self.assertEqual(status, 201)
+        self.assertEqual((self.root / "missing_dir" / "a.txt").read_bytes(), b"created")
+
+    def test_put_chunked_stdin_style(self):
+        status, _, body = self.request("PUT", "/stdin.txt", body=chunked_encode(b"from stdin"), headers={
+            "Transfer-Encoding": "chunked",
+        })
+        self.assertEqual(status, 201)
+        self.assertTrue(json.loads(body.decode("utf-8"))["success"])
+        self.assertEqual((self.root / "stdin.txt").read_bytes(), b"from stdin")
+
+    def test_json_upload_response(self):
+        payload = make_multipart([("api.txt", b"api content")])
+        status, headers, body = self.request("POST", "/", body=payload, headers={
+            "Content-Type": "multipart/form-data; boundary=" + BOUNDARY,
+            "Content-Length": str(len(payload)),
+        })
+        self.assertEqual(status, 200)
+        # 默认仍是 HTML，保证旧版兼容
+        self.assertIn("text/html", headers["content-type"])
+
+        status, headers, body = self.request("POST", "/?format=json", body=payload, headers={
+            "Content-Type": "multipart/form-data; boundary=" + BOUNDARY,
+            "Content-Length": str(len(payload)),
+        })
+        self.assertEqual(status, 200)
+        self.assertIn("application/json", headers["content-type"])
+        data = json.loads(body.decode("utf-8"))
+        self.assertTrue(data["success"])
+        self.assertEqual(data["files"][0]["saved_as"], "api.txt_")
+        self.assertEqual(data["files"][0]["size"], 11)
+
+        status, _, body = self.request("POST", "/?format=json&overwrite=1", body=payload, headers={
+            "Content-Type": "multipart/form-data; boundary=" + BOUNDARY,
+            "Content-Length": str(len(payload)),
+        })
+        self.assertEqual(status, 200)
+        data = json.loads(body.decode("utf-8"))
+        self.assertTrue(data["success"])
+        self.assertEqual(data["files"][0]["saved_as"], "api.txt")
+        self.assertEqual((self.root / "api.txt").read_bytes(), b"api content")
+
+        status, headers, _ = self.request("POST", "/", body=payload, headers={
+            "Content-Type": "multipart/form-data; boundary=" + BOUNDARY,
+            "Content-Length": str(len(payload)),
+            "Accept": "application/json",
+        })
+        self.assertEqual(status, 200)
+        self.assertIn("application/json", headers["content-type"])
+
+    def test_delete_method_and_json_query(self):
+        status, headers, body = self.request("DELETE", "/sample.txt")
+        self.assertEqual(status, 200)
+        self.assertIn("application/json", headers["content-type"])
+        self.assertTrue(json.loads(body.decode("utf-8"))["success"])
+        self.assertFalse((self.root / "sample.txt").exists())
+
+        status, _, body = self.request("GET", "/delete/Hello?format=json")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body.decode("utf-8"))["deleted"], "Hello")
+        self.assertFalse((self.root / "Hello").exists())
+
+        status, _, body = self.request("DELETE", "/config.json")
+        self.assertEqual(status, 403)
+        self.assertFalse(json.loads(body.decode("utf-8"))["success"])
+        self.assertEqual(self.request("DELETE", "/none.txt")[0], 404)
+
+    def test_api_list_json(self):
+        status, headers, body = self.request("GET", "/api/list")
+        self.assertEqual(status, 200)
+        self.assertIn("application/json", headers["content-type"])
+        data = json.loads(body.decode("utf-8"))
+        self.assertEqual(data["path"], "/")
+        names = {item["name"] for item in data["entries"]}
+        self.assertIn("Hello", names)
+        self.assertIn("sample.txt", names)
+        self.assertNotIn(".hidden", names)
+        self.assertNotIn("config.json", names)
+        sample = next(item for item in data["entries"] if item["name"] == "sample.txt")
+        self.assertEqual(sample["download_url"], "/download/sample.txt")
+
+        status, _, body = self.request("GET", "/api/list?path=Hello")
+        self.assertEqual(status, 200)
+        names = {item["name"] for item in json.loads(body.decode("utf-8"))["entries"]}
+        self.assertIn("测试.txt", names)
+        self.assertEqual(self.request("GET", "/api/list?path=..")[0], 403)
+        self.assertEqual(self.request("GET", "/api/list?path=missing")[0], 404)
 
 
 if __name__ == "__main__":
